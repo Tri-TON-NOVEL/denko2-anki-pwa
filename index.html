@@ -3,34 +3,65 @@
 <meta name="theme-color" content="#132b28"><link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <title>電工2種 暗記カード</title><link rel="stylesheet" href="style.css">
-<header><div class="wrap brand"><img src="icon-192.png" alt="" width="38" height="38"><div><small>第二種電気工事士</small><strong>写真・図記号の暗記カード</strong></div><button id="install" hidden>インストール</button></div></header>
+<header><div class="wrap brand"><img src="icon-192.png" alt="" width="38" height="38"><div><small>第二種電気工事士</small><strong>写真・図記号の暗記カード</strong></div><div class="head-buttons"><button id="install" hidden>インストール</button><button id="settings-open" type="button">設定</button></div></div></header>
 <main class="wrap">
-<section class="summary" aria-label="学習状況"><div><small>学習済みカード</small><strong id="studied"></strong></div><div><small>全体の正答率</small><strong id="overall"></strong></div><div><small>回答回数</small><strong id="attempts"></strong></div></section>
-<section class="panel filters" aria-label="出題条件">
-<label>カテゴリ<select id="category"><option value="">すべて</option></select></label>
-<label>正答率<select id="rate"><option value="all">すべて</option><option value="new">未回答のみ</option><option value="50">50%未満</option><option value="80">80%未満</option><option value="100">100%未満</option><option value="perfect">100%</option></select></label>
-<label>出題内容<select id="mode"><option value="both">名称と用途・意味</option><option value="name">名称</option><option value="detail">用途・意味</option></select></label>
-<button id="shuffle" type="button">シャッフル</button>
-</section>
 <p id="notice" role="status"></p>
 <section class="panel quiz" aria-label="出題">
-<div class="card-heading"><span id="tag"></span><span id="position"></span></div>
+<div class="card-heading"><span id="tag"></span><span class="heading-right"><span id="position"></span><button id="shuffle" type="button">シャッフル</button></span></div>
 <p id="prompt" class="prompt"></p>
 <div id="quiz-body">
 <div class="figure"><img id="figure" alt="問題の写真または図記号"></div>
 <div id="answer" hidden aria-live="polite"><h2 id="name"></h2><p id="detail"></p></div>
+<div id="notes" class="notes" hidden>
+<label class="notes-label" for="memo">メモ</label><textarea id="memo" rows="3" placeholder="自分用のメモ（自動で保存します）"></textarea>
+<div class="notes-label">関連URL</div><ul id="links"></ul>
+<form id="link-form" class="link-form" novalidate><input id="link-input" type="url" inputmode="url" placeholder="https://…" autocomplete="off" spellcheck="false" aria-label="追加するURL"><button type="submit">追加</button></form>
+<p id="notes-status" class="muted" role="status"></p>
+</div>
 <p id="record" class="muted"></p>
 <div class="controls"><button id="skip">スキップ</button><button id="reveal" class="primary">答えを見る</button><button id="wrong" class="wrong" hidden>不正解</button><button id="correct" class="primary" hidden>正解</button></div>
 </div></section>
-<section class="panel drive" aria-label="Google Drive">
+<dialog id="settings" class="settings" aria-labelledby="settings-title">
+<div class="settings-head"><h2 id="settings-title">設定</h2><button id="settings-close" type="button">閉じる</button></div>
+<section class="settings-section" aria-labelledby="filter-title"><h3 id="filter-title">出題条件</h3><div class="filters">
+<label>カテゴリ<select id="category"><option value="">すべて</option></select></label>
+<label>正答率<select id="rate"><option value="all">すべて</option><option value="new">未回答のみ</option><option value="50">50%未満</option><option value="80">80%未満</option><option value="100">100%未満</option><option value="perfect">100%</option></select></label>
+<label>出題内容<select id="mode"><option value="both">名称と用途・意味</option><option value="name">名称</option><option value="detail">用途・意味</option></select></label>
+</div></section>
+<section class="settings-section" aria-labelledby="summary-title"><h3 id="summary-title">学習状況</h3><div class="summary"><div><small>学習済みカード</small><strong id="studied"></strong></div><div><small>全体の正答率</small><strong id="overall"></strong></div><div><small>回答回数</small><strong id="attempts"></strong></div></div></section>
+<section class="settings-section" aria-labelledby="drive-title">
+<h3 id="drive-title">Google Drive</h3>
+<p class="muted">学習履歴・メモ・自分のカードを保存・読み込みします。</p>
 <div class="controls"><button id="drive-save" type="button">Google Driveに保存</button><button id="drive-load" type="button">Driveから読み込む</button></div>
+<p class="muted">本のカード（画像・名称・解説）をまとめて保存・読み込みします。</p>
 <div class="controls drive-cards"><button id="drive-cards-save" type="button">カードをDriveに保存</button><button id="drive-cards-load" type="button">カードをDriveから読み込む</button></div>
-<details id="drive-settings"><summary>Google Driveの設定</summary>
-<label>OAuth クライアントID<input id="drive-client" type="text" autocomplete="off" spellcheck="false"></label>
-</details><p id="drive-status" role="status"></p>
+<p id="drive-status" role="status"></p>
+<label class="settings-label">OAuth クライアントID<input id="drive-client" type="text" autocomplete="off" spellcheck="false" placeholder="….apps.googleusercontent.com"></label>
 </section>
+<section class="settings-section" aria-labelledby="import-title">
+<h3 id="import-title">本のカードの画像を取り込む</h3>
+<p class="muted">cards フォルダの画像（6.webp、8.webp … のように番号の名前のもの）を、この端末に取り込みます。フォルダごと選ぶか、ファイルを選んでください（複数選べます）。</p>
+<div class="controls"><label class="file-button">ファイルを選ぶ<input id="import-files" type="file" accept="image/*" multiple hidden></label><label class="file-button" id="import-folder-label">フォルダを選ぶ<input id="import-folder" type="file" webkitdirectory multiple hidden></label></div>
+<p class="muted" id="import-count"></p>
+<div class="controls"><button id="import-clear" type="button" class="wrong">取り込んだ画像を消す</button></div>
+</section>
+<section class="settings-section" aria-labelledby="custom-title">
+<h3 id="custom-title">自分のカードを登録する</h3>
+<form id="custom-form" class="custom-form" novalidate>
+<label>カテゴリ<input id="custom-category" list="custom-categories" autocomplete="off" placeholder="自分のカード"><datalist id="custom-categories"></datalist></label>
+<label>問題の画像<input id="custom-image" type="file" accept="image/*"></label>
+<img id="custom-preview" alt="登録する画像" hidden>
+<label>答え（名称）<input id="custom-name" type="text" autocomplete="off"></label>
+<label>用途・意味（なくてもよい）<textarea id="custom-detail" rows="3"></textarea></label>
+<div class="controls"><button id="custom-cancel" type="button" hidden>キャンセル</button><button id="custom-submit" type="submit" class="primary">登録</button></div>
+</form>
+<p id="manage-status" role="status"></p>
+<h3>登録した自分のカード</h3>
+<ul id="custom-list"></ul>
+</section>
+</dialog>
 <footer><span id="offline"></span><span>出典　オーム社『写真・図記号の暗記カード』</span></footer>
 </main>
-<script src="deck.js" defer></script><script src="app.js" defer></script>
+<script src="deck.js" defer></script><script src="app.js" defer></script><script src="manage.js" defer></script>
 <script src="https://accounts.google.com/gsi/client" async></script><script src="drive.js" defer></script></html>
 

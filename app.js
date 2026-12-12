@@ -1,7 +1,27 @@
 "use strict";
 const deck = window.DECK;
+const builtinCount = deck.length; // 本のカード（deck.js）の枚数。そのあとに自分で登録したカードを足す
 const $ = id => document.getElementById(id);
 const storageKey = "denko2-study-v1";
+// 自分で登録したカード（画像は userImages と同じ保存場所）。[{ id: "u…", category, name, detail, custom: true }]
+const customKey = "denko2-custom-cards-v1";
+// 端末に取り込んだ画像（カードの id → 表示用のURL）。本のカードは番号のファイル名、自分のカードは登録時の画像
+const userImages = new Map();
+const imageCacheName = "denko2-user-images";
+const imageUrl = id => new URL("./user-images/" + encodeURIComponent(id), location.href).href;
+function imageOf(card) {
+  return userImages.get(String(card.id)) || card.image || (card.custom ? "" : "cards/" + card.id + ".webp");
+}
+function readCustom() {
+  try {
+    const list = JSON.parse(localStorage.getItem(customKey) || "[]");
+    return Array.isArray(list) ? list.filter(card => typeof card?.id === "string" && typeof card.name === "string") : [];
+  } catch { return []; }
+}
+function setCustom(list) {
+  deck.splice(builtinCount, deck.length - builtinCount, ...list.map(card => ({ ...card, custom: true })));
+}
+setCustom(readCustom());
 let stats = {};
 let queue = [];
 let position = 0;
@@ -11,9 +31,70 @@ let roundCorrect = 0;
 try { stats = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; }
 catch { $("notice").textContent = "学習履歴を読み込めませんでした。"; }
 
-for (const category of new Set(deck.map(card => card.category))) {
-  $("category").add(new Option(category, category));
+// カードごとのメモと関連URL（自分で書く）。{ [カードの id]: { memo: "…", links: ["https://…", …] } }
+const notesKey = "denko2-notes-v1";
+let notes = {};
+try { notes = JSON.parse(localStorage.getItem(notesKey) || "{}") || {}; } catch { notes = {}; }
+function noteOf(card) {
+  const note = notes[card.id] || {};
+  return { memo: typeof note.memo === "string" ? note.memo : "", links: Array.isArray(note.links) ? note.links : [] };
 }
+function saveNote(card, note) {
+  const next = { ...notes };
+  if (note.memo.trim() || note.links.length) next[card.id] = { memo: note.memo, links: note.links };
+  else delete next[card.id];
+  try {
+    localStorage.setItem(notesKey, JSON.stringify(next));
+    notes = next;
+    $("notes-status").textContent = "";
+    return true;
+  } catch {
+    $("notes-status").textContent = "メモを保存できません。ブラウザーの保存設定を確認してください。";
+    return false;
+  }
+}
+// http・https のURLだけを受け付ける（「www.」で始まるものは https を補う）
+function normalizeUrl(text) {
+  let value = text.trim();
+  if (/^www\./i.test(value)) value = "https://" + value;
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+  } catch { return null; }
+}
+function renderNotes(card) {
+  const note = noteOf(card);
+  if (document.activeElement !== $("memo")) $("memo").value = note.memo;
+  $("links").replaceChildren(...note.links.map((href, index) => {
+    const link = document.createElement("a");
+    link.href = href;
+    link.textContent = href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "削除";
+    remove.setAttribute("aria-label", "このURLを削除");
+    remove.addEventListener("click", () => {
+      if (!window.confirm("このURLを削除しますか？\n" + href)) return;
+      const current = noteOf(card);
+      saveNote(card, { ...current, links: current.links.filter((_, i) => i !== index) });
+      renderNotes(card);
+    });
+    const item = document.createElement("li");
+    item.append(link, remove);
+    return item;
+  }));
+}
+
+function fillCategories() {
+  const select = $("category");
+  const current = select.value;
+  select.replaceChildren(new Option("すべて", ""));
+  for (const category of new Set(deck.map(card => card.category))) select.add(new Option(category, category));
+  select.value = [...select.options].some(option => option.value === current) ? current : "";
+}
+fillCategories();
 
 function score(card) {
   return stats[$("mode").value + ":" + card.id] || { total: 0, correct: 0 };
@@ -63,18 +144,22 @@ function render() {
   if (!card) {
     $("tag").textContent = "";
     $("position").textContent = queue.length ? queue.length + " / " + queue.length : "";
-    $("prompt").textContent = queue.length ? "練習終了　" + roundTotal + "問回答・" + roundCorrect + "問正解" : "条件に該当するカードがありません。";
+    $("prompt").textContent = queue.length ? "練習終了　" + roundTotal + "問回答・" + roundCorrect + "問正解" : "条件に該当するカードがありません（「設定」の出題条件を確かめてください）。";
     return;
   }
   $("tag").textContent = card.category;
   $("position").textContent = (position + 1) + " / " + queue.length;
   $("prompt").textContent = mode === "detail" ? "この写真・図記号の用途や意味は？" :
     mode === "name" || !card.detail ? "この写真・図記号の名称は？" : "この写真・図記号の名称と用途・意味は？";
-  $("figure").src = card.image || ("cards/" + card.id + ".webp");
+  const src = imageOf(card);
+  if (src) $("figure").src = src; else $("figure").removeAttribute("src");
+  $("figure").hidden = !src;
   $("answer").hidden = !revealed;
   $("name").textContent = revealed ? card.name : "";
   $("detail").textContent = revealed && mode !== "name" ? card.detail : "";
   $("detail").hidden = !$("detail").textContent;
+  $("notes").hidden = !revealed;
+  if (revealed) renderNotes(card);
   $("reveal").hidden = revealed;
   $("wrong").hidden = !revealed;
   $("correct").hidden = !revealed;
@@ -114,8 +199,24 @@ $("reveal").addEventListener("click", () => { revealed = true; render(); $("corr
 $("wrong").addEventListener("click", () => grade(false));
 $("correct").addEventListener("click", () => grade(true));
 window.addEventListener("storage", event => {
+  if (event.key === notesKey) { try { notes = JSON.parse(event.newValue || "{}") || {}; render(); } catch {} return; }
   if (event.key !== storageKey && event.key !== null) return;
   try { stats = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; render(); } catch {}
+});
+$("memo").addEventListener("input", () => {
+  const card = queue[position];
+  if (card) saveNote(card, { ...noteOf(card), memo: $("memo").value });
+});
+$("link-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const card = queue[position];
+  if (!card) return;
+  const href = normalizeUrl($("link-input").value);
+  if (!href) { $("notes-status").textContent = "http:// か https:// で始まるURLを入力してください。"; $("link-input").focus(); return; }
+  const current = noteOf(card);
+  if (current.links.includes(href)) { $("notes-status").textContent = "このURLはもう追加されています。"; return; }
+  if (saveNote(card, { ...current, links: [...current.links, href] })) $("link-input").value = "";
+  renderNotes(card);
 });
 let installPrompt;
 window.addEventListener("beforeinstallprompt", event => {
@@ -144,3 +245,10 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 }
 startRound();
 
+// 設定（出題条件・学習状況・Google Drive・画像の取り込み・自分のカード）は「設定」ボタンの画面にまとめる
+$("settings-open").addEventListener("click", () => {
+  window.refreshManage?.();
+  $("settings").showModal();
+});
+$("settings-close").addEventListener("click", () => $("settings").close());
+$("settings").addEventListener("click", event => { if (event.target === $("settings")) $("settings").close(); });

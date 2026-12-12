@@ -13,9 +13,16 @@
   const packKey = new URL("./drive-card-pack.json", location.href).href;
   const endpoint = "https://www.googleapis.com/drive/v3/files";
   const upload = "https://www.googleapis.com/upload/drive/v3/files";
-  const validKeys = new Set(deck.flatMap(card =>
-    ["both", "name", "detail"].map(mode => mode + ":" + card.id)
-  ));
+  // 回答記録・メモのキーに使えるカードの id（本のカード＋自分のカード。読み込むファイルにある自分のカードも足す）
+  const idSet = (extra = []) => new Set([...deck.map(card => String(card.id)), ...extra.map(String)]);
+  const keySet = ids => new Set([...ids].flatMap(id => ["both", "name", "detail"].map(mode => mode + ":" + id)));
+  const imagePattern = /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/;
+  const toDataUrl = blob => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("画像を読み込めませんでした。"));
+    reader.readAsDataURL(blob);
+  });
 
   input.value = localStorage.getItem("denko2-drive-client") || "";
   const readLocal = () => localStorage.getItem(storageKey) || "{}";
@@ -57,7 +64,8 @@
     return response.json();
   }
 
-  function validateBackup(backup) {
+  function validateBackup(backup, ids = idSet()) {
+    const validKeys = keySet(ids);
     const history = backup?.history;
     if (backup?.version !== 1 || !history || Array.isArray(history) || typeof history !== "object") {
       throw new Error("学習履歴ファイルの形式を確認できません。");
@@ -72,12 +80,54 @@
     return history;
   }
 
+  // メモ・関連URL（あとから足した項目。前の保存ファイルにはないので、ないときは null）
+
+  function validateNotes(value, cardIds = idSet()) {
+    if (value === undefined) return null;
+    if (!value || Array.isArray(value) || typeof value !== "object") throw new Error("メモの形式を確認できません。");
+    for (const [id, note] of Object.entries(value)) {
+      if (!cardIds.has(id) || typeof note?.memo !== "string" || !Array.isArray(note.links) ||
+          note.links.some(href => typeof href !== "string" || normalizeUrl(href) !== href)) {
+        throw new Error("メモに読み込めない項目があります。");
+      }
+    }
+    return value;
+  }
+
+  // 自分のカード（画像つき）。前の版の保存ファイルにはないので、ないときは null
+  function validateCustom(value) {
+    if (value === undefined) return null;
+    if (!Array.isArray(value)) throw new Error("自分のカードの形式を確認できません。");
+    for (const card of value) {
+      if (typeof card?.id !== "string" || !/^u[0-9a-z]+$/.test(card.id) || typeof card.name !== "string" ||
+          typeof card.category !== "string" || typeof card.detail !== "string" ||
+          (card.image !== "" && !imagePattern.test(card.image))) {
+        throw new Error("自分のカードに読み込めない項目があります。");
+      }
+    }
+    return value;
+  }
+  async function customForBackup() {
+    const list = [];
+    for (const card of readCustom()) {
+      const blob = await imageBlob(card.id);
+      list.push({ id: card.id, category: card.category, name: card.name, detail: card.detail || "", image: blob ? await toDataUrl(blob) : "" });
+    }
+    return list;
+  }
+
   async function saveHistory(token) {
-    const backup = { version: 1, history: JSON.parse(readLocal()) };
+    status.textContent = "保存する内容を準備中…";
+    const custom = await customForBackup();
+    const backup = { version: 1, history: JSON.parse(readLocal()), notes, custom };
     validateBackup(backup);
-    if (!Object.keys(backup.history).length) throw new Error("保存できる学習履歴がありません。");
+    validateNotes(backup.notes);
+    validateCustom(backup.custom);
+    if (!Object.keys(backup.history).length && !Object.keys(notes).length && !custom.length) {
+      throw new Error("保存できる学習履歴・メモ・自分のカードがありません。");
+    }
     await uploadJson(token, filename, backup);
-    return "Google Driveに保存しました。";
+    return "Google Driveに保存しました（学習履歴・メモ・自分のカード " + custom.length + "枚）。";
   }
 
   async function uploadJson(token, name, data) {
@@ -109,50 +159,74 @@
     const file = await latestFile(token, filename);
     if (!file) return "このGoogle Driveに保存された学習履歴はありません。";
     const backup = await driveRequest(endpoint + "/" + encodeURIComponent(file.id) + "?alt=media", token);
-    const history = validateBackup(backup);
+    const custom = validateCustom(backup.custom);
+    // 読み込むカードの範囲：本のカード＋（ファイルに自分のカードがあればそれ、なければ今の自分のカード）
+    const ids = idSet(custom ? custom.map(card => card.id) : []);
+    if (custom) for (const card of deck.slice(builtinCount)) if (!custom.some(item => item.id === card.id)) ids.delete(String(card.id));
+    const history = validateBackup(backup, ids);
+    const savedNotes = validateNotes(backup.notes, ids);
     const latest = readLocal();
-    if (latest === JSON.stringify(history)) return "この端末はGoogle Driveの最新の履歴と同じです。";
+    const sameNotes = !savedNotes || JSON.stringify(savedNotes) === JSON.stringify(notes);
+    const sameCustom = !custom || JSON.stringify(custom.map(({ image, ...rest }) => rest)) ===
+      JSON.stringify(readCustom().map(({ id, category, name, detail }) => ({ id, category, name, detail: detail || "" })));
+    if (latest === JSON.stringify(history) && sameNotes && sameCustom) return "この端末はGoogle Driveの最新の保存と同じです。";
     const date = new Date(file.createdTime).toLocaleString("ja-JP");
-    if (Object.keys(JSON.parse(latest)).length &&
-        !window.confirm(date + " に保存した履歴で、この端末の学習履歴を置き換えますか？")) {
+    const what = "学習履歴" + (savedNotes ? "・メモ" : "") + (custom ? "・自分のカード" : "");
+    if ((Object.keys(JSON.parse(latest)).length || Object.keys(notes).length || readCustom().length) &&
+        !window.confirm(date + " に保存した内容で、この端末の" + what + "を置き換えますか？")) {
       return "読み込みをキャンセルしました。";
+    }
+    if (custom) {
+      status.textContent = "自分のカードを読み込み中…";
+      for (const card of readCustom()) if (!custom.some(item => item.id === card.id)) await deleteImage(card.id);
+      for (const card of custom) {
+        if (card.image) await putImage(card.id, await (await fetch(card.image)).blob());
+        else await deleteImage(card.id);
+      }
+      saveCustomList(custom.map(({ image, ...rest }) => rest));
     }
     localStorage.setItem(storageKey, JSON.stringify(history));
     stats = history;
+    if (savedNotes) { localStorage.setItem(notesKey, JSON.stringify(savedNotes)); notes = savedNotes; }
+    window.refreshManage?.();
     startRound();
-    return "Google Driveから学習履歴を読み込みました。";
+    return "Google Driveから" + what + "を読み込みました。";
   }
 
+  // 本のカード（deck.js の353枚）だけをまとめる。自分のカードは学習履歴と一緒に保存する
   function applyPack(pack) {
-    if (pack?.version !== 1 || !Array.isArray(pack.cards) || pack.cards.length !== deck.length) {
+    if (pack?.version !== 1 || !Array.isArray(pack.cards) || pack.cards.length !== builtinCount) {
       throw new Error("カードデータの形式を確認できません。");
     }
     pack.cards.forEach((card, index) => {
       if (card?.id !== deck[index].id || typeof card.name !== "string" ||
           typeof card.category !== "string" || card.category !== deck[index].category ||
           typeof card.detail !== "string" || typeof card.image !== "string" ||
-          !/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(card.image)) {
+          !imagePattern.test(card.image)) {
         throw new Error("カードデータに読み込めない項目があります。");
       }
     });
-    deck.splice(0, deck.length, ...pack.cards);
+    deck.splice(0, builtinCount, ...pack.cards);
     startRound();
   }
 
+  // 画像は、取り込んだ画像 → Driveから読み込んだ画像 → cards フォルダ の順に使う
   async function saveCards(token) {
     status.textContent = "カード画像を準備中…";
     const cards = [];
-    for (const card of deck) {
-      if (card.image) {
-        cards.push(card);
-        continue;
-      }
-      const response = await fetch("cards/" + card.id + ".webp");
-      if (!response.ok) throw new Error("カード画像を読み込めませんでした。");
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      let binary = "";
-      for (const byte of bytes) binary += String.fromCharCode(byte);
-      cards.push({ ...card, image: "data:image/webp;base64," + btoa(binary) });
+    let missing = 0;
+    for (const card of deck.slice(0, builtinCount)) {
+      const { custom, ...plain } = card;
+      const imported = await imageBlob(card.id);
+      if (imported) { cards.push({ ...plain, image: await toDataUrl(imported) }); continue; }
+      if (card.image) { cards.push(plain); continue; }
+      let response = null;
+      try { response = await fetch("cards/" + card.id + ".webp"); } catch {}
+      if (!response?.ok) { missing++; continue; }
+      cards.push({ ...plain, image: await toDataUrl(await response.blob()) });
+    }
+    if (missing) {
+      throw new Error("画像のないカードが " + missing + "枚あります。先に「本のカードの画像を取り込む」で cards フォルダの画像を取り込んでください。");
     }
     await uploadJson(token, packFilename, { version: 1, cards });
     return cards.length + "枚のカードをGoogle Driveに保存しました。";
@@ -183,7 +257,7 @@
   async function run(action) {
     const clientId = input.value.trim();
     if (!clientId.endsWith(".apps.googleusercontent.com")) {
-      $("drive-settings").open = true;
+
       input.focus();
       status.textContent = "設定にGoogle OAuthクライアントIDを入力してください。";
       return;
