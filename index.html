@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#132b28"><link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <title>電工2種 暗記カード</title><link rel="stylesheet" href="style.css">
-<header><div class="wrap brand"><img src="icon-192.png" alt="" width="38" height="38"><div><small>第二種電気工事士</small><strong>写真・図記号の暗記カード</strong></div><div class="head-buttons"><button id="install" hidden>インストール</button><button id="settings-open" type="button">設定</button></div></div></header>
+<header><div class="wrap brand"><img src="icon-192.png" alt="" width="38" height="38"><div><small>第二種電気工事士</small><strong>写真・図記号の暗記カード</strong></div><div class="head-buttons"><button id="install" hidden>インストール</button><div class="view-switch" role="group" aria-label="モード"><button id="view-study" type="button" aria-pressed="false">勉強</button><button id="view-check" type="button" aria-pressed="true">チェック</button></div><button id="settings-open" type="button">設定</button></div></div></header>
 <main class="wrap">
 <p id="notice" role="status"></p>
 <section class="panel quiz" aria-label="出題">
@@ -19,7 +19,8 @@
 <p id="notes-status" class="muted" role="status"></p>
 </div>
 <p id="record" class="muted"></p>
-<div class="controls"><button id="skip">スキップ</button><button id="reveal" class="primary">答えを見る</button><button id="wrong" class="wrong" hidden>不正解</button><button id="correct" class="primary" hidden>正解</button></div>
+<div class="controls study-controls" id="study-controls" hidden><button id="prev" type="button">← 前へ</button><button id="next" type="button" class="primary">次へ →</button></div>
+<div class="controls check-controls" id="check-controls"><button id="skip">スキップ</button><button id="reveal" class="primary">答えを見る</button><button id="wrong" class="wrong" hidden>不正解</button><button id="correct" class="primary" hidden>正解</button></div>
 </div></section>
 <dialog id="settings" class="settings" aria-labelledby="settings-title">
 <div class="settings-head"><h2 id="settings-title">設定</h2><button id="settings-close" type="button">閉じる</button></div>

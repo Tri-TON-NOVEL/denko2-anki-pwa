@@ -40,3 +40,6 @@ body{margin:0} header{background:#132b28;color:#fff}.wrap{width:min(880px,calc(1
 @media(max-width:640px){.settings .filters{grid-template-columns:1fr}}
 .heading-right{display:flex;align-items:center;gap:8px}.heading-right button{min-height:34px;padding:3px 10px;font-size:13px}
 .card-heading{align-items:center}.quiz{margin-top:16px}
+.view-switch{display:flex;border:1px solid #4d6b66;border-radius:8px;overflow:hidden}.brand .view-switch button{border:0;border-radius:0;min-height:40px;background:transparent;color:#fff;padding:6px 12px}.brand .view-switch button[aria-pressed=true]{background:#c8f26b;color:#132b28}
+.controls button:disabled{opacity:.45;cursor:default}
+@media(max-width:640px){.brand .view-switch button{padding:5px 8px;font-size:12px}}

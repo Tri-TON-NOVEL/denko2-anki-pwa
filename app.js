@@ -26,6 +26,8 @@ let stats = {};
 let queue = [];
 let position = 0;
 let revealed = false;
+// 勉強（画像・名称・メモ・URLを出してページをめくる）とチェック（答えを隠して正解・不正解を付ける）
+let study = localStorage.getItem("denko2-view") === "study";
 let roundTotal = 0;
 let roundCorrect = 0;
 try { stats = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; }
@@ -140,7 +142,10 @@ function render() {
   $("attempts").textContent = String(total);
   const card = queue[position];
   $("quiz-body").hidden = !card;
-  $("shuffle").textContent = position >= queue.length && queue.length ? "もう一度" : "シャッフル";
+  $("shuffle").textContent = !study && position >= queue.length && queue.length ? "もう一度" : "シャッフル";
+  $("prompt").hidden = study && !!card;
+  $("study-controls").hidden = !study;
+  $("check-controls").hidden = study;
   if (!card) {
     $("tag").textContent = "";
     $("position").textContent = queue.length ? queue.length + " / " + queue.length : "";
@@ -154,12 +159,15 @@ function render() {
   const src = imageOf(card);
   if (src) $("figure").src = src; else $("figure").removeAttribute("src");
   $("figure").hidden = !src;
-  $("answer").hidden = !revealed;
-  $("name").textContent = revealed ? card.name : "";
-  $("detail").textContent = revealed && mode !== "name" ? card.detail : "";
+  const shown = revealed || study; // 勉強モードは、はじめから答え・メモ・URLまで出す
+  $("answer").hidden = !shown;
+  $("name").textContent = shown ? card.name : "";
+  $("detail").textContent = shown && (study || mode !== "name") ? card.detail : "";
   $("detail").hidden = !$("detail").textContent;
-  $("notes").hidden = !revealed;
-  if (revealed) renderNotes(card);
+  $("notes").hidden = !shown;
+  if (shown) renderNotes(card);
+  $("prev").disabled = position <= 0;
+  $("next").disabled = position >= queue.length - 1;
   $("reveal").hidden = revealed;
   $("wrong").hidden = !revealed;
   $("correct").hidden = !revealed;
@@ -252,3 +260,43 @@ $("settings-open").addEventListener("click", () => {
 });
 $("settings-close").addEventListener("click", () => $("settings").close());
 $("settings").addEventListener("click", event => { if (event.target === $("settings")) $("settings").close(); });
+// ---------- 勉強モード ----------
+function turn(step) {
+  if (!study || !queue.length) return;
+  const next = Math.min(queue.length - 1, Math.max(0, position + step));
+  if (next === position) return;
+  position = next;
+  render();
+}
+function setView(toStudy) {
+  study = toStudy;
+  try { localStorage.setItem("denko2-view", study ? "study" : "check"); } catch {}
+  $("view-study").setAttribute("aria-pressed", String(study));
+  $("view-check").setAttribute("aria-pressed", String(!study));
+  revealed = false;
+  if (position >= queue.length) position = Math.max(0, queue.length - 1);
+  render();
+}
+$("view-study").addEventListener("click", () => setView(true));
+$("view-check").addEventListener("click", () => setView(false));
+$("prev").addEventListener("click", () => turn(-1));
+$("next").addEventListener("click", () => turn(1));
+// ←→ キーでめくる（文字を入力しているとき・設定を開いているときは除く）
+document.addEventListener("keydown", event => {
+  if (!study || $("settings").open || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) return;
+  if (event.key === "ArrowLeft") { event.preventDefault(); turn(-1); }
+  if (event.key === "ArrowRight") { event.preventDefault(); turn(1); }
+});
+// 画像を左右にスワイプしてめくる
+let touchX = null, touchY = null;
+$("figure").parentElement.addEventListener("touchstart", event => {
+  touchX = event.touches[0].clientX; touchY = event.touches[0].clientY;
+}, { passive: true });
+$("figure").parentElement.addEventListener("touchend", event => {
+  if (touchX === null) return;
+  const dx = event.changedTouches[0].clientX - touchX, dy = event.changedTouches[0].clientY - touchY;
+  touchX = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(dx < 0 ? 1 : -1);
+}, { passive: true });
+setView(study);
