@@ -244,9 +244,24 @@ $("install").addEventListener("click", async () => {
 window.addEventListener("appinstalled", () => { $("install").hidden = true; });
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   $("offline").textContent = "オフラインの準備中…";
-  navigator.serviceWorker.register("sw.js").then(registration => {
+  // 開くたびにサーバーの sw.js を確かめる（あや綴りと同じ）。新しい Service Worker に替わったら、一度だけ読み直して版をそろえる
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  const reloadForUpdate = () => {
+    if (reloading) return;
+    if ($("settings").open) { $("settings").addEventListener("close", reloadForUpdate, { once: true }); return; } // 設定を書いている途中は待つ
+    reloading = true;
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController) reloadForUpdate(); });
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(registration => {
     if (registration.installing) registration.installing.addEventListener("statechange", event => {
       if (event.target.state === "redundant" && !registration.active) $("offline").textContent = "オフラインの準備に失敗しました。";
+    });
+    registration.update().catch(() => {});
+    // アプリを閉じずに裏へ回して、また前へ出したときも確かめる
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") registration.update().catch(() => {});
     });
     return navigator.serviceWorker.ready;
   }).then(() => { $("offline").textContent = "オフラインで利用できます"; })
@@ -256,7 +271,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 }
 startRound();
 
-// 設定（出題条件・学習状況・Google Drive・画像の取り込み・自分のカード）は「設定」ボタンの画面にまとめる
+// 設定（表示・出題・サーバ・カード登録のタブ）は「設定」ボタンの画面にまとめる
 $("settings-open").addEventListener("click", () => {
   window.refreshManage?.();
   $("settings").showModal();
@@ -306,14 +321,63 @@ setView(study);
 // 画像が見つからない（cards フォルダを置いていないサイトで、まだ取り込んでいない）ときは、取り込み方を出す
 $("figure").addEventListener("error", () => { $("figure").hidden = true; $("figure-missing").hidden = false; });
 $("figure").addEventListener("load", () => { $("figure").hidden = false; $("figure-missing").hidden = true; });
-// 名称を押すと、その名称で Google 検索・ChatGPT に聞くリンクを出す
+// 名称を押すと、その名称で Google 検索・ChatGPT・Gemini に聞くボタンを出す（出すボタンは「設定」→「表示」で選ぶ）
+const searchKey = "denko2-search-buttons";
+const searchNames = ["google", "chatgpt", "gemini"];
+function searchPrefs() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(searchKey) || "{}") || {}; } catch {}
+  return Object.fromEntries(searchNames.map(name => [name, saved[name] !== false])); // はじめはすべて出す
+}
+const askText = name => "第二種電気工事士の「" + name + "」について、用途と特徴をわかりやすく教えてください。";
+function applySearchPrefs() {
+  const prefs = searchPrefs();
+  for (const name of searchNames) $("search-" + name).hidden = !prefs[name];
+  for (const box of document.querySelectorAll("[data-search]")) box.checked = prefs[box.dataset.search];
+  const any = searchNames.some(name => prefs[name]);
+  $("name").classList.toggle("name-button", any);
+  $("name").disabled = !any;
+  if (!any) $("name-search").hidden = true;
+}
 $("name").addEventListener("click", () => {
   const card = queue[position];
   if (!card) return;
   const name = card.name.trim();
   $("search-google").href = "https://www.google.com/search?q=" + encodeURIComponent(name);
-  $("search-chatgpt").href = "https://chatgpt.com/?q=" + encodeURIComponent("第二種電気工事士の「" + name + "」について、用途と特徴をわかりやすく教えてください。");
+  $("search-chatgpt").href = "https://chatgpt.com/?q=" + encodeURIComponent(askText(name));
+  $("search-note").textContent = "";
   const open = $("name-search").hidden;
   $("name-search").hidden = !open;
   $("name").setAttribute("aria-expanded", String(open));
 });
+// Gemini は質問を URL で渡せないので、質問をコピーしてから開く（入力欄に貼り付ける）
+$("search-gemini").addEventListener("click", () => {
+  const card = queue[position];
+  if (!card) return;
+  const text = askText(card.name.trim());
+  navigator.clipboard?.writeText(text).then(
+    () => { $("search-note").textContent = "質問をコピーしました。Gemini の入力欄に貼り付けてください。"; },
+    () => { $("search-note").textContent = "質問：" + text; });
+});
+for (const box of document.querySelectorAll("[data-search]")) {
+  box.addEventListener("change", () => {
+    const prefs = searchPrefs();
+    prefs[box.dataset.search] = box.checked;
+    try { localStorage.setItem(searchKey, JSON.stringify(prefs)); } catch {}
+    applySearchPrefs();
+  });
+}
+applySearchPrefs();
+
+// ---------- 設定のタブ（表示・出題・サーバ・カード登録） ----------
+function showTab(tab) {
+  for (const button of document.querySelectorAll(".settings-tabs [data-tab]")) {
+    button.setAttribute("aria-selected", String(button.dataset.tab === tab));
+  }
+  for (const section of document.querySelectorAll(".settings-section[data-tab]")) section.hidden = section.dataset.tab !== tab;
+  try { localStorage.setItem("denko2-settings-tab", tab); } catch {}
+}
+for (const button of document.querySelectorAll(".settings-tabs [data-tab]")) {
+  button.addEventListener("click", () => showTab(button.dataset.tab));
+}
+showTab(localStorage.getItem("denko2-settings-tab") || "view");

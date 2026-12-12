@@ -46,3 +46,10 @@ body{margin:0} header{background:#132b28;color:#fff}.wrap{width:min(880px,calc(1
 .figure-missing{margin:0;text-align:center;color:#526760;font-size:14px;line-height:1.7}
 #answer h2{font-size:20px;margin:0}.name-button{all:unset;cursor:pointer;font-size:20px;font-weight:700;text-decoration:underline dotted #8aa79a;text-underline-offset:4px}.name-button:hover{color:#1d5f8a}.name-button:focus-visible{outline:3px solid #49856a;outline-offset:2px;border-radius:4px}
 .name-search{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px}.name-search a{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border:1px solid #becfc4;border-radius:8px;background:#fff;color:#132b28;font-size:14px;font-weight:700;text-decoration:none}.name-search a:hover{background:#edf4ed}
+.name-plain{all:unset;font-size:20px;font-weight:700}.name-plain.name-button{cursor:pointer;text-decoration:underline dotted #8aa79a;text-underline-offset:4px}.name-plain:disabled{cursor:text}
+.search-note{flex-basis:100%;color:#526760;font-size:13px}.search-note:empty{display:none}
+.settings-tabs{position:sticky;top:52px;z-index:1;display:flex;gap:4px;padding:8px 16px 0;background:#fff;border-bottom:1px solid #dfe7dc}
+.settings-tabs button{border:1px solid #dfe7dc;border-bottom:0;border-radius:8px 8px 0 0;min-height:40px;padding:6px 14px;font-size:14px;background:#f2f5f0}
+.settings-tabs button[aria-selected=true]{background:#132b28;color:#fff;border-color:#132b28}
+.checks{display:flex;flex-direction:column;gap:8px}.checks label{display:flex;align-items:center;gap:8px;font-size:15px}.checks input{width:20px;height:20px}
+@media(max-width:640px){.settings-tabs{padding:8px 8px 0}.settings-tabs button{padding:5px 8px;font-size:13px;flex:1}}

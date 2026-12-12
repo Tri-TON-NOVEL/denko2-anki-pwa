@@ -226,7 +226,7 @@
       cards.push({ ...plain, image: await toDataUrl(await response.blob()) });
     }
     if (missing) {
-      throw new Error("画像のないカードが " + missing + "枚あります。先に「本のカードの画像を取り込む」で cards フォルダの画像を取り込んでください。");
+      throw new Error("画像のないカードが " + missing + "枚あります。先に「カード登録」タブで cards フォルダの画像を取り込んでください。");
     }
     await uploadJson(token, packFilename, { version: 1, cards });
     return cards.length + "枚のカードをGoogle Driveに保存しました。";
