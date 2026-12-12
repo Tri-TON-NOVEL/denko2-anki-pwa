@@ -159,6 +159,7 @@ function render() {
   const src = imageOf(card);
   if (src) $("figure").src = src; else $("figure").removeAttribute("src");
   $("figure").hidden = !src;
+  $("figure-missing").hidden = true;
   const shown = revealed || study; // 勉強モードは、はじめから答え・メモ・URLまで出す
   $("answer").hidden = !shown;
   $("name").textContent = shown ? card.name : "";
@@ -300,3 +301,6 @@ $("figure").parentElement.addEventListener("touchend", event => {
   if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(dx < 0 ? 1 : -1);
 }, { passive: true });
 setView(study);
+// 画像が見つからない（cards フォルダを置いていないサイトで、まだ取り込んでいない）ときは、取り込み方を出す
+$("figure").addEventListener("error", () => { $("figure").hidden = true; $("figure-missing").hidden = false; });
+$("figure").addEventListener("load", () => { $("figure").hidden = false; $("figure-missing").hidden = true; });

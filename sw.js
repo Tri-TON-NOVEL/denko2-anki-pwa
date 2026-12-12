@@ -1,4 +1,4 @@
-const CACHE = "denko2-deck-v5";
+const CACHE = "denko2-deck-v7";
 const core = ["./","index.html","style.css","deck.js","app.js","manage.js","drive.js","manifest.webmanifest","icon-192.png","icon-512.png"];
 const cards = Array.from({length:353}, (_, i) => "cards/" + (6+i*2) + ".webp");
 self.addEventListener("install", event => event.waitUntil((async () => {
@@ -6,13 +6,15 @@ self.addEventListener("install", event => event.waitUntil((async () => {
   await cache.addAll(core);
   // cards フォルダは、置いていないサイト（GitHub Pages など）もあるので、取れたものだけを入れる
   // （そのときは「設定」で画像を取り込むか、Driveからカードを読み込む）
-  for (let i = 0; i < cards.length; i += 24) {
+  let probe = null;
+  try { probe = await fetch(cards[0], { cache: "no-cache" }); } catch {}
+  if (probe?.ok) for (let i = 0; i < cards.length; i += 24) {
     const results = await Promise.allSettled(cards.slice(i, i + 24).map(async url => {
       const response = await fetch(url, { cache: "no-cache" });
       if (response.ok) await cache.put(url, response);
       return response.ok;
     }));
-    if (i === 0 && !results.some(result => result.status === "fulfilled" && result.value)) break; // 最初の24枚がどれもなければ、cards はない
+
   }
   await self.skipWaiting();
 })()));
