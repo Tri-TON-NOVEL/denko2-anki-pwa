@@ -11,7 +11,7 @@
 <p id="prompt" class="prompt"></p>
 <div id="quiz-body">
 <div class="figure"><img id="figure" alt="問題の写真または図記号"><p id="figure-missing" class="figure-missing" hidden>このカードの画像がこの端末にありません。<br>「設定」→「本のカードの画像を取り込む」で cards フォルダの画像を取り込むか、<br>「カードをDriveから読み込む」を押してください。</p></div>
-<div id="answer" hidden aria-live="polite"><h2 id="name"></h2><p id="detail"></p></div>
+<div id="answer" hidden aria-live="polite"><h2><button id="name" type="button" class="name-button" aria-expanded="false" title="押すと、この名称で検索できます"></button></h2><div id="name-search" class="name-search" hidden><a id="search-google" target="_blank" rel="noopener noreferrer">Googleで検索</a><a id="search-chatgpt" target="_blank" rel="noopener noreferrer">ChatGPTで聞く</a></div><p id="detail"></p></div>
 <div id="notes" class="notes" hidden>
 <label class="notes-label" for="memo">メモ</label><textarea id="memo" rows="3" placeholder="自分用のメモ（自動で保存します）"></textarea>
 <div class="notes-label">関連URL</div><ul id="links"></ul>

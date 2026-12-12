@@ -44,3 +44,5 @@ body{margin:0} header{background:#132b28;color:#fff}.wrap{width:min(880px,calc(1
 .controls button:disabled{opacity:.45;cursor:default}
 @media(max-width:640px){.brand .view-switch button{padding:5px 8px;font-size:12px}}
 .figure-missing{margin:0;text-align:center;color:#526760;font-size:14px;line-height:1.7}
+#answer h2{font-size:20px;margin:0}.name-button{all:unset;cursor:pointer;font-size:20px;font-weight:700;text-decoration:underline dotted #8aa79a;text-underline-offset:4px}.name-button:hover{color:#1d5f8a}.name-button:focus-visible{outline:3px solid #49856a;outline-offset:2px;border-radius:4px}
+.name-search{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px}.name-search a{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border:1px solid #becfc4;border-radius:8px;background:#fff;color:#132b28;font-size:14px;font-weight:700;text-decoration:none}.name-search a:hover{background:#edf4ed}

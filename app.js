@@ -26,6 +26,7 @@ let stats = {};
 let queue = [];
 let position = 0;
 let revealed = false;
+let shownCardId = null; // 名称の検索リンクを、カードが変わったら閉じるため
 // 勉強（画像・名称・メモ・URLを出してページをめくる）とチェック（答えを隠して正解・不正解を付ける）
 let study = localStorage.getItem("denko2-view") === "study";
 let roundTotal = 0;
@@ -163,6 +164,7 @@ function render() {
   const shown = revealed || study; // 勉強モードは、はじめから答え・メモ・URLまで出す
   $("answer").hidden = !shown;
   $("name").textContent = shown ? card.name : "";
+  if (shownCardId !== card.id) { shownCardId = card.id; $("name-search").hidden = true; $("name").setAttribute("aria-expanded", "false"); }
   $("detail").textContent = shown && (study || mode !== "name") ? card.detail : "";
   $("detail").hidden = !$("detail").textContent;
   $("notes").hidden = !shown;
@@ -304,3 +306,14 @@ setView(study);
 // 画像が見つからない（cards フォルダを置いていないサイトで、まだ取り込んでいない）ときは、取り込み方を出す
 $("figure").addEventListener("error", () => { $("figure").hidden = true; $("figure-missing").hidden = false; });
 $("figure").addEventListener("load", () => { $("figure").hidden = false; $("figure-missing").hidden = true; });
+// 名称を押すと、その名称で Google 検索・ChatGPT に聞くリンクを出す
+$("name").addEventListener("click", () => {
+  const card = queue[position];
+  if (!card) return;
+  const name = card.name.trim();
+  $("search-google").href = "https://www.google.com/search?q=" + encodeURIComponent(name);
+  $("search-chatgpt").href = "https://chatgpt.com/?q=" + encodeURIComponent("第二種電気工事士の「" + name + "」について、用途と特徴をわかりやすく教えてください。");
+  const open = $("name-search").hidden;
+  $("name-search").hidden = !open;
+  $("name").setAttribute("aria-expanded", String(open));
+});

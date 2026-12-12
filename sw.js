@@ -1,4 +1,4 @@
-const CACHE = "denko2-deck-v7";
+const CACHE = "denko2-deck-v8";
 const core = ["./","index.html","style.css","deck.js","app.js","manage.js","drive.js","manifest.webmanifest","icon-192.png","icon-512.png"];
 const cards = Array.from({length:353}, (_, i) => "cards/" + (6+i*2) + ".webp");
 self.addEventListener("install", event => event.waitUntil((async () => {
